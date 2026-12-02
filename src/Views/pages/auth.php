@@ -26,7 +26,7 @@ $resendAt = $mode === 'register' ? $signupResendAt : $forgotResendAt;
 <body class="auth-page" data-login-locked-until="<?= (int) $loginLockedUntil ?>">
     <main class="auth-shell">
         <section class="welcome-panel" aria-label="Présentation de UniFlow">
-            <a class="brand" href="index.php" aria-label="UniFlow, accueil"><img class="auth-logo" width="68" height="68" src="assets/images/UniFlow_logo1_clean.png" alt="UniFlow"></a>
+            <a class="brand" href="index.php" aria-label="UniFlow, accueil"><img class="auth-logo" width="68" height="68" src="assets/images/UniFlow_logo_transparent.png" alt="UniFlow"></a>
             <div class="welcome-copy">
                 <span class="eyebrow">LE CAMPUS, EN MOUVEMENT</span>
                 <h1>Faites circuler<br>les bonnes idées.</h1>
