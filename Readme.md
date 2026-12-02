@@ -60,13 +60,17 @@ npm run css:watch
 
 Le fichier généré est `public/assets/css/app.css`. Les vues PHP et les fichiers JavaScript du dossier `public/assets/js` sont analysés pour inclure les classes Tailwind nécessaires.
 
-Le serveur WebSocket fonctionne séparément d’Apache. Dans un autre terminal, lance :
+Le serveur WebSocket sécurisé fonctionne séparément d’Apache. En local, `.env` utilise le certificat auto-signé de `certs/localhost-cert.pem` et sa clé `certs/localhost-key.pem` ; ils couvrent `localhost`, `127.0.0.1` et `::1`. Le certificat est ajouté au magasin de confiance de l’utilisateur Windows pour que le navigateur accepte `wss://localhost`. Ces fichiers sont ignorés par Git.
+
+En production, ne déploie pas le certificat local. Obtiens un certificat valide pour ton domaine (par exemple avec Let's Encrypt), puis configure sur le serveur les chemins `WS_TLS_KEY_PATH` (`privkey.pem`) et `WS_TLS_CERT_PATH` (`fullchain.pem`) dans son `.env`. Configure aussi `WS_PUBLIC_HOST` avec le nom DNS couvert par le certificat, ou fixe `WS_PUBLIC_URL=wss://chat.example.com:8081`. Ouvre le port WSS choisi dans le pare-feu et vérifie que le certificat est renouvelé avant expiration.
+
+Le port public WSS est `8081` par défaut. Le relais HTTP interne entre PHP et Node écoute uniquement sur `127.0.0.1:8082` par défaut (`WS_INTERNAL_PORT`) et n’est pas destiné à être exposé. Après configuration, lance le serveur dans un autre terminal :
 
 ```bash
 npm run chat:ws
 ```
 
-Il écoute par défaut sur `127.0.0.1:8081`. Si le relais est arrêté, l’application conserve une actualisation périodique des messages.
+Le serveur refuse de démarrer sans certificat TLS et les clients navigateur utilisent toujours `wss://` (aucun repli vers `ws://`). La présence est diffusée à l’ouverture et à la fermeture des connexions WebSocket ; les compteurs non lus sont envoyés par WebSocket après un nouveau message ou sa lecture. Un appel HTTP authentifié sert uniquement à obtenir le ticket initial ou à reconnecter le socket. Si le relais est arrêté, l’application conserve une actualisation périodique du contenu des conversations.
 
 Pour autoriser les pièces jointes de 8 Mo, configure `upload_max_filesize=8M` et `post_max_size=24M` dans le fichier `php.ini` utilisé par Apache, puis redémarre Apache.
 

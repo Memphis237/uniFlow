@@ -148,48 +148,36 @@
         paintReceipt(row, m);
         box.append(row);
       }
-      if (data.presence) {
-        const peer = document.querySelector(
-          '[data-chat-item][data-conversation="' + conversationId + '"]',
-        )?.dataset.peer;
-        setPresence(peer, Boolean(Number(data.presence.is_online)));
-      }
       if (nearBottom) box.scrollTop = box.scrollHeight;
-      await refreshUnread();
     } catch (error) {
       console.error(error);
     } finally {
       loading = false;
     }
   }
-  async function refreshUnread() {
-    try {
-      const response = await fetch('index.php?api=messages-unread'),
-        data = await response.json();
-      if (!response.ok) return;
-      document.querySelectorAll('[data-chat-item]').forEach((item) => {
-        const count = Number(data.counts?.[item.dataset.conversation] || 0),
-          badge = item.querySelector('[data-unread-badge]');
-        if (badge) {
-          badge.textContent = String(count);
-          badge.classList.toggle('hidden', count === 0);
-        }
-      });
-      let badge = document.getElementById('navMessagesBadge');
-      const navLink = document.querySelector(
-        'a[href="index.php?page=messages"]',
-      );
-      if (Number(data.total) > 0) {
-        if (!badge && navLink) {
-          badge = document.createElement('b');
-          badge.id = 'navMessagesBadge';
-          badge.className =
-            'ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-teal-600 px-1.5 text-white text-xs';
-          navLink.append(badge);
-        }
-        if (badge) badge.textContent = String(data.total);
-      } else badge?.remove();
-    } catch {}
+  function updateUnread(counts, total) {
+    document.querySelectorAll('[data-chat-item]').forEach((item) => {
+      const count = Number(counts?.[item.dataset.conversation] || 0),
+        badge = item.querySelector('[data-unread-badge]');
+      if (badge) {
+        badge.textContent = String(count);
+        badge.classList.toggle('hidden', count === 0);
+      }
+    });
+    let badge = document.getElementById('navMessagesBadge');
+    const navLink = document.querySelector(
+      'a[href="index.php?page=messages"]',
+    );
+    if (Number(total) > 0) {
+      if (!badge && navLink) {
+        badge = document.createElement('b');
+        badge.id = 'navMessagesBadge';
+        badge.className =
+          'ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-teal-600 px-1.5 text-white text-xs';
+        navLink.append(badge);
+      }
+      if (badge) badge.textContent = String(total);
+    } else badge?.remove();
   }
   async function connectSocket() {
     try {
@@ -198,12 +186,17 @@
         ),
         data = await response.json();
       if (!response.ok) throw Error('No chat ticket');
-      const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+      const unreadCounts = data.unreadCounts || {};
+      updateUnread(
+        unreadCounts,
+        Object.values(unreadCounts).reduce(
+          (sum, count) => sum + Number(count),
+          0,
+        ),
+      );
       socket = new WebSocket(
-        scheme +
-          '://' +
-          location.hostname +
-          ':8081?ticket=' +
+        data.websocketUrl +
+          '?ticket=' +
           encodeURIComponent(data.ticket),
       );
       socket.addEventListener('message', (event) => {
@@ -221,7 +214,8 @@
           if (['message', 'read', 'delivery'].includes(data.type))
             setTimeout(refreshChat, 120);
         }
-        if (data.type === 'unread') refreshUnread();
+        if (data.type === 'unread')
+          updateUnread(data.counts || {}, Number(data.total || 0));
       });
       socket.addEventListener('close', () => setTimeout(connectSocket, 4000));
       socket.addEventListener('error', () => socket.close());
@@ -315,7 +309,6 @@
     setInterval(() => {
       if (!socket || socket.readyState !== WebSocket.OPEN) refreshChat();
     }, 2500);
-    setInterval(refreshUnread, 4000);
   }
   document
     .getElementById('mobileChatBack')

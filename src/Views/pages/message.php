@@ -14,8 +14,8 @@ if (!$user) {
 }
 $currentPage = 'messages';
 $pageTitle = 'Messages';
-$q = db()->prepare('SELECT c.Id_conversations,(SELECT GROUP_CONCAT(CONCAT(u.first_name," ",u.name) SEPARATOR ", ") FROM lier peer JOIN Users u ON u.Id_users=peer.Id_users WHERE peer.Id_conversations=c.Id_conversations AND peer.Id_users<>:peer_user) participants,(SELECT m.content FROM Messages m WHERE m.Id_conversations=c.Id_conversations ORDER BY m.Id_messages DESC LIMIT 1) preview,(SELECT m.created_at FROM Messages m WHERE m.Id_conversations=c.Id_conversations ORDER BY m.Id_messages DESC LIMIT 1) last_message,(SELECT COUNT(*) FROM Messages unread WHERE unread.Id_conversations=c.Id_conversations AND unread.Id_users<>:unread_sender AND unread.read_at IS NULL) unread,(SELECT MAX(u.is_online=1 AND u.last_seen>=NOW()-INTERVAL 45 SECOND) FROM lier peer JOIN Users u ON u.Id_users=peer.Id_users WHERE peer.Id_conversations=c.Id_conversations AND peer.Id_users<>:peer_online) peer_online,(SELECT MAX(u.Id_users) FROM lier peer JOIN Users u ON u.Id_users=peer.Id_users WHERE peer.Id_conversations=c.Id_conversations AND peer.Id_users<>:peer_id) peer_id FROM Conversations c JOIN lier mine ON mine.Id_conversations=c.Id_conversations WHERE mine.Id_users=:user_id ORDER BY COALESCE(last_message,c.created_at) DESC');
-$q->execute(['peer_user' => $user['Id_users'],'unread_sender' => $user['Id_users'],'peer_online' => $user['Id_users'],'peer_id' => $user['Id_users'],'user_id' => $user['Id_users']]);
+$q = db()->prepare('SELECT c.Id_conversations,(SELECT GROUP_CONCAT(CONCAT(u.first_name," ",u.name) SEPARATOR ", ") FROM lier peer JOIN Users u ON u.Id_users=peer.Id_users WHERE peer.Id_conversations=c.Id_conversations AND peer.Id_users<>:peer_user) participants,(SELECT m.content FROM Messages m WHERE m.Id_conversations=c.Id_conversations ORDER BY m.Id_messages DESC LIMIT 1) preview,(SELECT m.created_at FROM Messages m WHERE m.Id_conversations=c.Id_conversations ORDER BY m.Id_messages DESC LIMIT 1) last_message,(SELECT COUNT(*) FROM Messages unread WHERE unread.Id_conversations=c.Id_conversations AND unread.Id_users<>:unread_sender AND unread.read_at IS NULL) unread,0 peer_online,(SELECT MAX(u.Id_users) FROM lier peer JOIN Users u ON u.Id_users=peer.Id_users WHERE peer.Id_conversations=c.Id_conversations AND peer.Id_users<>:peer_id) peer_id FROM Conversations c JOIN lier mine ON mine.Id_conversations=c.Id_conversations WHERE mine.Id_users=:user_id ORDER BY COALESCE(last_message,c.created_at) DESC');
+$q->execute(['peer_user' => $user['Id_users'],'unread_sender' => $user['Id_users'],'peer_id' => $user['Id_users'],'user_id' => $user['Id_users']]);
 $conversations = $q->fetchAll();
 $totalUnreadMessages = array_sum(array_map(static fn ($row) => (int)$row['unread'], $conversations));
 $conversation = (int)($_GET['conversation'] ?? 0);
@@ -41,5 +41,5 @@ require __DIR__.'/../components/navBar.php';
  <?php require __DIR__.'/../components/chatList.php'; ?>
  <div class="flex min-w-0 flex-1 flex-col"><?php require __DIR__.'/../components/chatWindow.php'; ?><?php require __DIR__.'/../components/chatInput.php'; ?></div>
 </section>
-<script src="assets/js/message.js" defer></script>
+<script src="assets/js/message.js?v=3" defer></script>
 <?php require __DIR__.'/../components/footer.php'; ?>

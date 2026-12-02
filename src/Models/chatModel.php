@@ -16,24 +16,8 @@ function chat_model_is_member(PDO $database, int $userId, int $conversationId): 
     return (bool) $query->fetchColumn();
 }
 
-function chat_model_set_presence(PDO $database, int $userId, bool $online): array
+function chat_model_user_conversations(PDO $database, int $userId): array
 {
-    $query = $database->prepare(
-        'UPDATE Users SET is_online = :online, last_seen = NOW() '
-        . 'WHERE Id_users = :id'
-    );
-    $query->execute(['online' => $online ? 1 : 0, 'id' => $userId]);
-
-    if ($online) {
-        $database->prepare(
-            'UPDATE Messages m '
-            . 'JOIN lier l ON l.Id_conversations = m.Id_conversations '
-            . 'SET m.delivered_at = NOW() '
-            . 'WHERE l.Id_users = :recipient AND m.Id_users <> :sender '
-            . 'AND m.delivered_at IS NULL'
-        )->execute(['recipient' => $userId, 'sender' => $userId]);
-    }
-
     $query = $database->prepare(
         'SELECT Id_conversations FROM lier WHERE Id_users = :id'
     );
@@ -98,23 +82,6 @@ function chat_model_messages(PDO $database, int $conversationId): array
     unset($message);
 
     return $messages;
-}
-
-function chat_model_peer_presence(
-    PDO $database,
-    int $conversationId,
-    int $userId
-): array {
-    $query = $database->prepare(
-        'SELECT MAX(u.is_online = 1 '
-        . 'AND u.last_seen >= NOW() - INTERVAL 45 SECOND) AS is_online, '
-        . 'MAX(u.last_seen) AS last_seen '
-        . 'FROM lier l JOIN Users u ON u.Id_users = l.Id_users '
-        . 'WHERE l.Id_conversations = :conversation AND l.Id_users <> :user'
-    );
-    $query->execute(['conversation' => $conversationId, 'user' => $userId]);
-
-    return $query->fetch() ?: [];
 }
 
 function chat_model_save_message(
@@ -196,22 +163,12 @@ function chat_model_recipients(
 
 function chat_model_update_delivery(PDO $database, int $messageId, bool $recipientOnline): void
 {
-    if ($recipientOnline) {
-        $database->prepare(
-            'UPDATE Messages SET delivered_at = NOW() WHERE Id_messages = :id'
-        )->execute(['id' => $messageId]);
+    if (!$recipientOnline) {
         return;
     }
-
-    $query = $database->prepare(
-        'UPDATE Messages m '
-        . 'JOIN lier l ON l.Id_conversations = m.Id_conversations '
-        . 'JOIN Users recipient ON recipient.Id_users = l.Id_users '
-        . 'SET m.delivered_at = NOW() '
-        . 'WHERE m.Id_messages = :message AND l.Id_users <> m.Id_users '
-        . 'AND recipient.is_online = 1'
-    );
-    $query->execute(['message' => $messageId]);
+    $database->prepare(
+        'UPDATE Messages SET delivered_at = NOW() WHERE Id_messages = :id'
+    )->execute(['id' => $messageId]);
 }
 
 function chat_model_message(PDO $database, int $messageId): ?array

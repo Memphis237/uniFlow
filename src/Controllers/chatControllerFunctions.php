@@ -21,33 +21,13 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
         }
 
         echo json_encode([
-            'ticket' => chat_ticket($userId, $conversationId),
-        ]);
-        exit;
-    }
-
-    if ($api === 'chat-presence' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        $online = ($_POST['state'] ?? 'online') === 'online';
-        $conversations = chat_model_set_presence($pdo, $userId, $online);
-
-        if ($conversations !== []) {
-            chat_ws_publish([
-                'type' => $online ? 'delivery' : 'presence',
-                'conversations' => $conversations,
-                'userId' => $userId,
-                'online' => $online,
-            ]);
-        }
-
-        echo json_encode(['ok' => true]);
-        exit;
-    }
-
-    if ($api === 'messages-unread') {
-        $counts = chat_model_unread_counts($pdo, $userId);
-        echo json_encode([
-            'counts' => $counts,
-            'total' => array_sum($counts),
+            'ticket' => chat_ticket(
+                $userId,
+                $conversationId,
+                chat_model_user_conversations($pdo, $userId)
+            ),
+            'websocketUrl' => chat_websocket_url(),
+            'unreadCounts' => chat_model_unread_counts($pdo, $userId),
         ]);
         exit;
     }
@@ -63,20 +43,23 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
 
     if ($api === 'messages-list') {
         if (chat_model_mark_read($pdo, $conversationId, $userId) > 0) {
+            $unread = chat_model_unread_counts($pdo, $userId);
             chat_ws_publish([
                 'type' => 'read',
                 'conversation' => $conversationId,
                 'userId' => $userId,
+                'recipients' => [$userId],
+                'unreadCounts' => [
+                    (string) $userId => [
+                        'counts' => $unread,
+                        'total' => array_sum($unread),
+                    ],
+                ],
             ]);
         }
 
         echo json_encode([
             'messages' => chat_model_messages($pdo, $conversationId),
-            'presence' => chat_model_peer_presence(
-                $pdo,
-                $conversationId,
-                $userId
-            ),
         ]);
         exit;
     }
@@ -97,12 +80,21 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
         $attachments
     );
     $recipients = chat_model_recipients($pdo, $conversationId, $userId);
+    $unreadCounts = [];
+    foreach ($recipients as $recipientId) {
+        $counts = chat_model_unread_counts($pdo, (int) $recipientId);
+        $unreadCounts[(string) $recipientId] = [
+            'counts' => $counts,
+            'total' => array_sum($counts),
+        ];
+    }
     $onlineUsers = chat_ws_publish([
         'type' => 'message',
         'conversation' => $conversationId,
         'sender' => $userId,
         'recipients' => $recipients,
         'messageId' => $messageId,
+        'unreadCounts' => $unreadCounts,
     ]);
     $recipientOnline = array_intersect($onlineUsers, $recipients) !== [];
     chat_model_update_delivery($pdo, $messageId, $recipientOnline);

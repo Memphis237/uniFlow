@@ -13,6 +13,6 @@ require __DIR__ . '/modals/location.php';
 ?>
 
 <script src="assets/js/services.js" defer></script>
-<script src="assets/js/chat-notifications.js" defer></script>
+<script src="assets/js/chat-notifications.js?v=3" defer></script>
 </body>
 </html>

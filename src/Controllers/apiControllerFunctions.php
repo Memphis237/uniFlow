@@ -23,8 +23,8 @@ function api_controller_dispatch(): void
         $allowedApis = [
             'service-create', 'service-like', 'service-detail',
             'booking-create', 'review-create', 'contact',
-            'messages-list', 'message-send', 'messages-unread',
-            'chat-token', 'chat-presence',
+            'messages-list', 'message-send',
+            'chat-token',
         ];
         if (!in_array($api, $allowedApis, true)) {
             api_controller_respond(['error' => 'Requête inconnue.'], 404);
@@ -40,8 +40,8 @@ function api_controller_dispatch(): void
 
         $database = db();
         $chatApis = [
-            'messages-list', 'message-send', 'messages-unread',
-            'chat-token', 'chat-presence',
+            'messages-list', 'message-send',
+            'chat-token',
         ];
         if (in_array($api, $chatApis, true)) {
             chat_controller_handle_api($api, $actor, $database);
