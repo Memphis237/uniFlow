@@ -81,7 +81,11 @@ $resendAt = $mode === 'register' ? $signupResendAt : $forgotResendAt;
                     </form>
                     <p class="switch-copy">Vous avez déjà un compte ? <a href="index.php?mode=login">Se connecter</a></p>
                 <?php elseif ($mode === 'login'): ?>
-                    <button class="google-button" type="button" title="La connexion Google nécessite une configuration OAuth"><span class="google-mark" aria-hidden="true">G</span><span>Continuer avec Google</span></button>
+
+                    <!-- connexion Google désactivée pour l'instant, à réactiver quand OAuth sera configuré
+                    <button class="google-button" type="button" title="La connexion Google nécessite une configuration OAuth"><span class="google-mark" aria-hidden="true">G</span><span>Continuer avec Google</span></button> 
+                    -->
+                    
                     <div class="social-divider"><span>ou avec ton adresse e-mail</span></div>
                     <form method="post" action="index.php?mode=login" class="auth-form">
                         <input type="hidden" name="action" value="login">
