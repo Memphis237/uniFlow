@@ -116,7 +116,7 @@ function auth_controller_dispatch(): void
         } catch (RuntimeException $exception) {
             $message = $exception->getMessage();
             if ($message === 'locked:900') {
-                $loginLockedUntil = auth_login_attempt_state()['locked_until'];
+                $loginLockedUntil = auth_login_attempt_state($oldEmail)['locked_until'];
                 $error = '';
             } elseif (str_starts_with($message, 'warning:')) {
                 $loginWarning = true;
@@ -134,7 +134,7 @@ function auth_controller_dispatch(): void
         exit;
     }
     if ($mode === 'login' && $loginLockedUntil === 0) {
-        $attemptState = auth_login_attempt_state();
+        $attemptState = auth_login_attempt_state($oldEmail);
         $loginLockedUntil = $attemptState['locked_until'];
     }
     render_view('pages/auth', [

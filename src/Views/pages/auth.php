@@ -133,6 +133,6 @@ $resendAt = $mode === 'register' ? $signupResendAt : $forgotResendAt;
             </section>
         </div>
     <?php endif; ?>
-    <script src="assets/js/auth.js" defer></script>
+    <script src="assets/js/auth.js?v=10" defer></script>
 </body>
 </html>

@@ -23,7 +23,15 @@ CREATE TABLE Users (
     avatar VARCHAR(255),
     cover_image VARCHAR(255),
     status VARCHAR(50) NOT NULL DEFAULT 'active',
+    auth_token_version INT UNSIGNED NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Revoked JWT identifiers, retained until their original expiration
+CREATE TABLE Revoked_auth_tokens (
+    jti CHAR(32) NOT NULL PRIMARY KEY,
+    expires_at DATETIME NOT NULL,
+    INDEX idx_revoked_auth_tokens_expiration (expires_at)
 );
 
 -- 1.1 Email verification codes
@@ -53,6 +61,27 @@ CREATE TABLE Email_verification_codes (
         REFERENCES Users(Id_users)
         ON UPDATE CASCADE
         ON DELETE CASCADE
+);
+
+-- 1.2 Login attempt counters, tracked per email address and IP
+CREATE TABLE Login_attempts (
+    Id_login_attempt BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(200) NOT NULL,
+    ip_address VARCHAR(45) NOT NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    locked_until BIGINT UNSIGNED NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_login_attempt_email_ip (email, ip_address),
+    INDEX idx_login_attempt_locked_until (locked_until)
+);
+
+-- 1.3 Signup email-code requests, limited per account email
+CREATE TABLE Signup_code_request_limits (
+    email VARCHAR(100) NOT NULL PRIMARY KEY,
+    request_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    window_started_at DATETIME NOT NULL,
+    last_requested_at DATETIME NOT NULL
 );
 
 -- 2. Categories
