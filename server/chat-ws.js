@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +25,8 @@ const internalKey = crypto
   .update('uniflow-ws-internal')
   .digest('hex');
 const clients = new Set();
-const server = http.createServer((req, res) => {
+const internalPort = Number(env.WS_INTERNAL_PORT || 8082);
+const handlePublish = (req, res) => {
   if (
     req.method !== 'POST' ||
     req.url !== '/publish' ||
@@ -71,8 +73,23 @@ const server = http.createServer((req, res) => {
       res.end();
     }
   });
-});
+};
+const publishServer = http.createServer(handlePublish);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const keyPath = env.WS_TLS_KEY_PATH;
+const certPath = env.WS_TLS_CERT_PATH;
+if (!keyPath || !certPath)
+  throw new Error('Set WS_TLS_KEY_PATH and WS_TLS_CERT_PATH to enable WSS.');
+const server = https.createServer(
+  {
+    key: fs.readFileSync(path.resolve(__dirname, '..', keyPath)),
+    cert: fs.readFileSync(path.resolve(__dirname, '..', certPath)),
+  },
+  (_req, res) => {
+    res.writeHead(404);
+    res.end();
+  },
+);
 server.on('upgrade', (req, socket, head) => {
   try {
     const ticket =
@@ -167,8 +184,9 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
   }
 });
-server.listen(Number(env.WS_PORT || 8081), env.WS_HOST || '127.0.0.1', () =>
+publishServer.listen(internalPort, '127.0.0.1');
+server.listen(Number(env.WS_PORT || 8081), env.WS_HOST || '0.0.0.0', () =>
   console.log(
-    `UniFlow chat WebSocket listening on ${env.WS_HOST || '127.0.0.1'}:${env.WS_PORT || 8081}`,
+    `UniFlow secure chat WebSocket listening on ${env.WS_HOST || '0.0.0.0'}:${env.WS_PORT || 8081}`,
   ),
 );
