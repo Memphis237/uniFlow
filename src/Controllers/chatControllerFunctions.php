@@ -48,6 +48,13 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
         echo json_encode([
             'counts' => $counts,
             'total' => array_sum($counts),
+            'ticket' => chat_ticket(
+                $userId,
+                $conversationId,
+                chat_model_user_conversations($pdo, $userId)
+            ),
+            'websocketUrl' => chat_websocket_url(),
+            'unreadCounts' => chat_model_unread_counts($pdo, $userId),
         ]);
         exit;
     }
@@ -71,21 +78,24 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
 
     if ($api === 'messages-list') {
         if (chat_model_mark_read($pdo, $conversationId, $userId) > 0) {
+            $unread = chat_model_unread_counts($pdo, $userId);
             chat_ws_publish([
                 'type' => 'read',
                 'conversation' => $conversationId,
                 'userId' => $userId,
+                'recipients' => [$userId],
+                'unreadCounts' => [
+                    (string) $userId => [
+                        'counts' => $unread,
+                        'total' => array_sum($unread),
+                    ],
+                ],
             ]);
         }
         chat_model_mark_notifications_read($pdo, $userId, $conversationId);
 
         echo json_encode([
             'messages' => chat_model_messages($pdo, $conversationId),
-            'presence' => chat_model_peer_presence(
-                $pdo,
-                $conversationId,
-                $userId
-            ),
         ]);
         exit;
     }
@@ -113,12 +123,21 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
         $content,
         count($attachments)
     );
+    $unreadCounts = [];
+    foreach ($recipients as $recipientId) {
+        $counts = chat_model_unread_counts($pdo, (int) $recipientId);
+        $unreadCounts[(string) $recipientId] = [
+            'counts' => $counts,
+            'total' => array_sum($counts),
+        ];
+    }
     $onlineUsers = chat_ws_publish([
         'type' => 'message',
         'conversation' => $conversationId,
         'sender' => $userId,
         'recipients' => $recipients,
         'messageId' => $messageId,
+        'unreadCounts' => $unreadCounts,
     ]);
     $recipientOnline = array_intersect($onlineUsers, $recipients) !== [];
     chat_model_update_delivery($pdo, $messageId, $recipientOnline);

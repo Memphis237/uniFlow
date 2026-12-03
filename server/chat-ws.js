@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +25,8 @@ const internalKey = crypto
   .update('uniflow-ws-internal')
   .digest('hex');
 const clients = new Set();
-const server = http.createServer((req, res) => {
+const internalPort = Number(env.WS_INTERNAL_PORT || 8082);
+const handlePublish = (req, res) => {
   if (
     req.method !== 'POST' ||
     req.url !== '/publish' ||
@@ -49,18 +51,39 @@ const server = http.createServer((req, res) => {
       const onlineUsers = new Set();
       for (const client of clients) {
         if (client.readyState !== 1) continue;
-        if (conversations.has(client.conversation)) {
-          if (event.type === 'message' && recipients.has(client.userId))
-            onlineUsers.add(client.userId);
-          client.send(
-            JSON.stringify({ ...event, conversation: client.conversation }),
-          );
-        }
-        if (event.type === 'message' && recipients.has(client.userId))
+        const sharedConversation = [...conversations].find((id) =>
+          client.conversations.includes(id),
+        );
+        if (
+          event.type === 'unread' &&
+          recipients.has(client.userId)
+        ) {
           client.send(
             JSON.stringify({
               type: 'unread',
               conversation: event.conversation,
+              ...(event.unreadCounts?.[client.userId] || {}),
+            }),
+          );
+        } else if (
+          sharedConversation !== undefined &&
+          event.type !== 'unread'
+        ) {
+          if (event.type === 'message' && recipients.has(client.userId))
+            onlineUsers.add(client.userId);
+          client.send(
+            JSON.stringify({ ...event, conversation: sharedConversation }),
+          );
+        }
+        if (
+          ['message', 'read'].includes(event.type) &&
+          recipients.has(client.userId)
+        )
+          client.send(
+            JSON.stringify({
+              type: 'unread',
+              conversation: event.conversation,
+              ...(event.unreadCounts?.[client.userId] || {}),
             }),
           );
       }
@@ -71,8 +94,40 @@ const server = http.createServer((req, res) => {
       res.end();
     }
   });
-});
+};
+const publishServer = http.createServer(handlePublish);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const keyPath = env.WS_TLS_KEY_PATH;
+const certPath = env.WS_TLS_CERT_PATH;
+if (!keyPath || !certPath)
+  throw new Error('Set WS_TLS_KEY_PATH and WS_TLS_CERT_PATH to enable WSS.');
+const server = https.createServer(
+  {
+    key: fs.readFileSync(path.resolve(__dirname, '..', keyPath)),
+    cert: fs.readFileSync(path.resolve(__dirname, '..', certPath)),
+  },
+  (_req, res) => {
+    res.writeHead(404);
+    res.end();
+  },
+);
+function sendPresence(userId, conversation, online, recipient) {
+  const payload = JSON.stringify({
+    type: 'presence',
+    conversation,
+    userId,
+    online,
+  });
+  for (const client of clients) {
+    if (
+      client.readyState === 1 &&
+      client.userId !== userId &&
+      client.conversations.includes(conversation) &&
+      (!recipient || client === recipient)
+    )
+      client.send(payload);
+  }
+}
 server.on('upgrade', (req, socket, head) => {
   try {
     const ticket =
@@ -96,31 +151,41 @@ server.on('upgrade', (req, socket, head) => {
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.userId = Number(claims.user);
       ws.conversation = Number(claims.conversation || 0);
+      ws.conversations = Array.isArray(claims.conversations)
+        ? claims.conversations.map(Number)
+        : [];
+      if (ws.conversation > 0 && !ws.conversations.includes(ws.conversation))
+        ws.conversations.push(ws.conversation);
+      const alreadyOnline = [...clients].some(
+        (client) => client.userId === ws.userId && client.readyState === 1,
+      );
       clients.add(ws);
+      for (const peer of clients) {
+        if (peer === ws || peer.readyState !== 1) continue;
+        for (const conversation of ws.conversations) {
+          if (peer.conversations.includes(conversation))
+            sendPresence(peer.userId, conversation, true, ws);
+        }
+      }
+      if (!alreadyOnline) {
+        for (const conversation of ws.conversations)
+          sendPresence(ws.userId, conversation, true);
+      }
+      ws.isAlive = true;
+      ws.on('pong', () => {
+        ws.isAlive = true;
+      });
+      let disconnected = false;
       const disconnect = () => {
+        if (disconnected) return;
+        disconnected = true;
         clients.delete(ws);
-        if (
-          ws.conversation > 0 &&
-          ![...clients].some(
-            (client) =>
-              client.readyState === 1 &&
-              client.userId === ws.userId &&
-              client.conversation === ws.conversation,
-          )
-        ) {
-          for (const client of clients)
-            if (
-              client.readyState === 1 &&
-              client.conversation === ws.conversation
-            )
-              client.send(
-                JSON.stringify({
-                  type: 'presence',
-                  conversation: ws.conversation,
-                  userId: ws.userId,
-                  online: false,
-                }),
-              );
+        const stillOnline = [...clients].some(
+          (client) => client.userId === ws.userId && client.readyState === 1,
+        );
+        if (!stillOnline) {
+          for (const conversation of ws.conversations)
+            sendPresence(ws.userId, conversation, false);
         }
       };
       ws.on('close', disconnect);
@@ -147,28 +212,25 @@ server.on('upgrade', (req, socket, head) => {
         } catch {}
       });
       ws.send(JSON.stringify({ type: 'connected' }));
-      for (const client of clients)
-        if (
-          client !== ws &&
-          client.readyState === 1 &&
-          client.conversation === ws.conversation &&
-          ws.conversation > 0
-        )
-          client.send(
-            JSON.stringify({
-              type: 'presence',
-              conversation: ws.conversation,
-              userId: ws.userId,
-              online: true,
-            }),
-          );
     });
   } catch {
     socket.destroy();
   }
 });
-server.listen(Number(env.WS_PORT || 8081), env.WS_HOST || '127.0.0.1', () =>
+const heartbeat = setInterval(() => {
+  for (const client of wss.clients) {
+    if (client.isAlive === false) {
+      client.terminate();
+      continue;
+    }
+    client.isAlive = false;
+    client.ping();
+  }
+}, 30000);
+server.on('close', () => clearInterval(heartbeat));
+publishServer.listen(internalPort, '127.0.0.1');
+server.listen(Number(env.WS_PORT || 8081), env.WS_HOST || '0.0.0.0', () =>
   console.log(
-    `UniFlow chat WebSocket listening on ${env.WS_HOST || '127.0.0.1'}:${env.WS_PORT || 8081}`,
+    `UniFlow secure chat WebSocket listening on ${env.WS_HOST || '0.0.0.0'}:${env.WS_PORT || 8081}`,
   ),
 );

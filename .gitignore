@@ -5,3 +5,6 @@ vendor/
 .php-cs-fixer.cache
 public/uploads/*
 !public/uploads/.gitkeep
+
+# Local-only self-signed WebSocket TLS certificate
+certs/localhost-*.pem

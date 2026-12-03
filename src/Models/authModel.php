@@ -5,7 +5,7 @@ declare(strict_types=1);
 function auth_model_find_active_by_id(PDO $database, int $userId): ?array
 {
     $query = $database->prepare(
-        'SELECT Id_users, name, first_name, email, role, adresse, postal_code, '
+        'SELECT Id_users, name, first_name, email, role, auth_token_version, adresse, postal_code, '
         . 'city, country, phone, avatar FROM Users '
         . 'WHERE Id_users = :id AND status = :status LIMIT 1'
     );
@@ -64,7 +64,19 @@ function auth_model_update_password(
     string $passwordHash
 ): void {
     $query = $database->prepare(
-        'UPDATE Users SET password = :password WHERE Id_users = :id'
+        'UPDATE Users SET password = :password, '
+        . 'auth_token_version = auth_token_version + 1 WHERE Id_users = :id'
     );
     $query->execute(['password' => $passwordHash, 'id' => $userId]);
+}
+
+function auth_model_update_email(
+    PDO $database,
+    int $userId,
+    string $email
+): void {
+    $query = $database->prepare(
+        'UPDATE Users SET email = :email WHERE Id_users = :id'
+    );
+    $query->execute(['email' => $email, 'id' => $userId]);
 }

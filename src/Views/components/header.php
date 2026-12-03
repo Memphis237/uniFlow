@@ -32,6 +32,9 @@ if ($userName === '') {
 <header class="h-[76px] bg-white border-b border-slate-200 sticky top-0 z-30 md:pl-[260px]">
     <div class="h-full px-5 md:px-8 flex items-center justify-between gap-4">
     <div class="flex items-center gap-4">
+        <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 md:hidden" data-mobile-nav-toggle aria-controls="mainNavigation" aria-expanded="false" aria-label="Ouvrir le menu de navigation">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+        </button>
         <span class="font-semibold text-sm"><?= htmlspecialchars($pageTitle ?? 'Découvrir', ENT_QUOTES, 'UTF-8') ?></span>
         <span class="hidden sm:block h-5 border-l border-slate-200"></span>
         <button type="button" onclick="toggleLocationModal()" class="hidden sm:flex items-center gap-2 text-sm text-slate-500">

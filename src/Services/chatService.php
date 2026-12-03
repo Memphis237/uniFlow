@@ -20,7 +20,12 @@ function chat_ws_publish(array $event): array
             'ignore_errors' => true,
         ],
     ]);
-    $response = @file_get_contents('http://127.0.0.1:8081/publish', false, $context);
+    $internalPort = (int) app_env('WS_INTERNAL_PORT', '8082');
+    $response = @file_get_contents(
+        'http://127.0.0.1:' . $internalPort . '/publish',
+        false,
+        $context
+    );
     $data = is_string($response) ? json_decode($response, true) : null;
 
     return is_array($data) && isset($data['onlineUsers'])
@@ -28,7 +33,29 @@ function chat_ws_publish(array $event): array
         : [];
 }
 
-function chat_ticket(int $userId, int $conversationId): string
+function chat_websocket_url(): string
+{
+    $configuredUrl = trim((string) app_env('WS_PUBLIC_URL', ''));
+    if ($configuredUrl !== '') {
+        if (!str_starts_with($configuredUrl, 'wss://')) {
+            throw new RuntimeException('WS_PUBLIC_URL must use wss://.');
+        }
+        return $configuredUrl;
+    }
+
+    $host = trim((string) app_env('WS_PUBLIC_HOST', ''));
+    if ($host === '') {
+        $host = preg_replace('/:\\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    }
+    $port = (int) app_env('WS_PORT', '8081');
+    return 'wss://' . $host . ':' . $port;
+}
+
+function chat_ticket(
+    int $userId,
+    int $conversationId,
+    array $conversations = []
+): string
 {
     $secret = (string) app_env('JWT_SECRET', '');
     if (strlen($secret) < 32) {
@@ -38,6 +65,7 @@ function chat_ticket(int $userId, int $conversationId): string
     $claims = [
         'user' => $userId,
         'conversation' => $conversationId,
+        'conversations' => array_values(array_unique(array_map('intval', $conversations))),
         'exp' => time() + 600,
     ];
     $payload = rtrim(

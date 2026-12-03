@@ -31,8 +31,37 @@ if (!isset($totalUnreadMessages) && isset($user['Id_users'])) {
     .navbar-scroll::-webkit-scrollbar {
         display: none;
     }
+
+    @media (max-width: 767px) {
+        .navbar-scroll.is-open {
+            display: flex;
+            position: fixed;
+            inset: 76px auto 0 0;
+            width: min(300px, 86vw);
+            z-index: 50;
+            box-shadow: 16px 0 40px rgb(15 23 42 / 18%);
+        }
+
+        .mobile-nav-backdrop:not([hidden]) {
+            display: block;
+            position: fixed;
+            inset: 76px 0 0;
+            z-index: 40;
+            width: 100%;
+            border: 0;
+            background: rgb(15 23 42 / 42%);
+        }
+
+        body.mobile-nav-open {
+            overflow: hidden;
+        }
+    }
+
+    .mobile-nav-backdrop[hidden] {
+        display: none;
+    }
 </style>
-<aside class="navbar-scroll hidden md:flex fixed top-0 bottom-0 left-0 w-[260px] bg-white border-r border-slate-200 p-5 flex-col z-40 overflow-y-auto overscroll-contain">
+<aside id="mainNavigation" class="navbar-scroll hidden md:flex fixed top-0 bottom-0 left-0 w-[260px] bg-white border-r border-slate-200 p-5 flex-col z-40 overflow-y-auto overscroll-contain">
     <a href="index.php?page=home" class="flex items-center gap-2 mb-9 px-1">
         <img src="assets/images/logo.png" alt="" class="h-12 w-12 rounded-xl object-contain">
         <span class="text-xl font-extrabold tracking-tight text-slate-900">
@@ -163,4 +192,5 @@ if (!isset($totalUnreadMessages) && isset($user['Id_users'])) {
         </div>
     </div>
 </aside>
+<button type="button" class="mobile-nav-backdrop" data-mobile-nav-backdrop aria-label="Fermer le menu de navigation" hidden></button>
 <main class="w-full md:ml-[260px] min-w-0">
