@@ -12,7 +12,6 @@ function api_controller_dispatch(): void
     require_once dirname(__DIR__) . '/Models/chatModel.php';
     require_once __DIR__ . '/chatControllerFunctions.php';
     require_once __DIR__ . '/serviceControllerFunctions.php';
-    require_once __DIR__ . '/serviceControllerFunctions.php';
 
     try {
         $api = (string) ($_GET['api'] ?? '');
@@ -23,7 +22,7 @@ function api_controller_dispatch(): void
         $allowedApis = [
             'service-create', 'service-like', 'service-detail',
             'booking-create', 'review-create', 'contact',
-            'messages-list', 'message-send', 'messages-unread',
+            'messages-list', 'message-send', 'messages-unread', 'messages-latest',
             'chat-token', 'chat-presence',
         ];
         if (!in_array($api, $allowedApis, true)) {
@@ -40,7 +39,7 @@ function api_controller_dispatch(): void
 
         $database = db();
         $chatApis = [
-            'messages-list', 'message-send', 'messages-unread',
+            'messages-list', 'message-send', 'messages-unread', 'messages-latest',
             'chat-token', 'chat-presence',
         ];
         if (in_array($api, $chatApis, true)) {

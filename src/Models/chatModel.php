@@ -237,3 +237,59 @@ function chat_model_message(PDO $database, int $messageId): ?array
 
     return $message;
 }
+function chat_model_notification_counts(PDO $database, int $userId): array
+{
+    $query = $database->prepare(
+        'SELECT link FROM notifications '
+        . 'WHERE Id_users = :user AND read_at IS NULL AND type = :type'
+    );
+    $query->execute(['user' => $userId, 'type' => 'message']);
+
+    $counts = [];
+    foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $link) {
+        if (preg_match('/conversation=(\d+)/', (string) $link, $matches)) {
+            $counts[$matches[1]] = ($counts[$matches[1]] ?? 0) + 1;
+        }
+    }
+
+    return $counts;
+}
+
+function chat_model_create_notifications(
+    PDO $database,
+    array $recipients,
+    int $conversationId,
+    string $content,
+    int $attachmentCount
+): void {
+    $preview = $content !== ''
+        ? mb_strimwidth($content, 0, 90, '…')
+        : ($attachmentCount > 1 ? 'Pièces jointes' : 'Pièce jointe');
+    $link = 'index.php?page=messages&conversation=' . $conversationId;
+    $query = $database->prepare(
+        'INSERT INTO notifications (type, content, read_at, link, created_at, Id_users) '
+        . 'VALUES (:type, :content, NULL, :link, NOW(), :user)'
+    );
+    foreach ($recipients as $recipientId) {
+        $query->execute([
+            'type' => 'message',
+            'content' => $preview,
+            'link' => $link,
+            'user' => $recipientId,
+        ]);
+    }
+}
+
+function chat_model_mark_notifications_read(
+    PDO $database,
+    int $userId,
+    int $conversationId
+): void {
+    $database->prepare(
+        'UPDATE notifications SET read_at = NOW() '
+        . 'WHERE Id_users = :user AND read_at IS NULL AND link = :link'
+    )->execute([
+        'user' => $userId,
+        'link' => 'index.php?page=messages&conversation=' . $conversationId,
+    ]);
+}

@@ -44,11 +44,19 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
     }
 
     if ($api === 'messages-unread') {
-        $counts = chat_model_unread_counts($pdo, $userId);
+        $counts = chat_model_notification_counts($pdo, $userId);
         echo json_encode([
             'counts' => $counts,
             'total' => array_sum($counts),
         ]);
+        exit;
+    }
+
+    if ($api === 'messages-latest') {
+        echo json_encode(
+            chat_latest_unread($pdo, $userId),
+            JSON_UNESCAPED_UNICODE
+        );
         exit;
     }
 
@@ -69,6 +77,7 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
                 'userId' => $userId,
             ]);
         }
+        chat_model_mark_notifications_read($pdo, $userId, $conversationId);
 
         echo json_encode([
             'messages' => chat_model_messages($pdo, $conversationId),
@@ -97,6 +106,13 @@ function chat_controller_handle_api(string $api, array $actor, PDO $pdo): void
         $attachments
     );
     $recipients = chat_model_recipients($pdo, $conversationId, $userId);
+    chat_model_create_notifications(
+        $pdo,
+        $recipients,
+        $conversationId,
+        $content,
+        count($attachments)
+    );
     $onlineUsers = chat_ws_publish([
         'type' => 'message',
         'conversation' => $conversationId,
