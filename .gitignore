@@ -3,6 +3,7 @@ docs/
 node_modules/
 vendor/
 .php-cs-fixer.cache
+.phpunit.cache/
 public/uploads/*
 !public/uploads/.gitkeep
 

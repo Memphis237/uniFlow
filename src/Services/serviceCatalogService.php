@@ -8,6 +8,7 @@ function service_catalog_category_slug(string $value): string
 {
     $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', trim($value));
     $normalized = mb_strtolower($ascii !== false ? $ascii : $value);
+    $normalized = preg_replace('/[^a-z0-9]/', '', $normalized) ?? $normalized;
 
     return match (true) {
         str_contains($normalized, 'coiff') => 'coiffure',

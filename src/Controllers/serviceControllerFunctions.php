@@ -89,7 +89,10 @@ function service_controller_validate_create(array $input, ?array $uploads): arra
     $title = trim((string) ($input['title'] ?? ''));
     $category = trim((string) ($input['category'] ?? ''));
     $description = trim((string) ($input['description'] ?? ''));
-    $price = (float) ($input['price'] ?? -1);
+    $rawPrice = $input['price'] ?? null;
+    $price = is_scalar($rawPrice) && is_numeric($rawPrice)
+        ? (float) $rawPrice
+        : -1;
     $unit = trim((string) ($input['unit'] ?? ''));
 
     if (

@@ -1,0 +1,23 @@
+name: PHP tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: xdebug
+          extensions: fileinfo, mbstring
+      - name: Validate Composer files
+        run: composer validate
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction
+      - name: Run unit tests
+        run: composer test

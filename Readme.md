@@ -74,6 +74,24 @@ Le serveur refuse de démarrer sans certificat TLS et les clients navigateur uti
 
 Pour autoriser les pièces jointes de 8 Mo, configure `upload_max_filesize=8M` et `post_max_size=24M` dans le fichier `php.ini` utilisé par Apache, puis redémarre Apache.
 
+## Tests automatisés
+
+La suite utilise PHPUnit 11 et couvre les validations des messages, la création de services, les catégories du catalogue et la signature des jetons d'authentification. Lance tous les tests depuis la racine du projet :
+
+```bash
+composer install
+composer test
+```
+
+Pour lancer uniquement les tests unitaires ou afficher la couverture (extension Xdebug requise) :
+
+```bash
+composer test:unit
+composer test:coverage
+```
+
+Les tests actuels ne nécessitent ni base de données ni serveur WebSocket. Sur Windows, `npm.cmd test` lance également la suite si la commande `npm` est bloquée par la stratégie d'exécution PowerShell.
+
 ## Formatage du code
 
 Le fichier `.editorconfig` définit les règles d’indentation partagées. Le code PHP suit PSR-12 et le JavaScript est formaté avec Prettier.
