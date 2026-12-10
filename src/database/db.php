@@ -24,6 +24,7 @@ function app_env(string $key, ?string $default = null): ?string
     return $serverValue !== false ? $serverValue : ($values[$key] ?? $default);
 }
 
+
 function db(): PDO
 {
     static $pdo;
@@ -35,10 +36,29 @@ function db(): PDO
     $name = app_env('DB_NAME', 'uniflow');
     $user = app_env('DB_USER', 'root');
     $password = app_env('DB_PASSWORD', '');
-    $pdo = new PDO("mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4", $user, $password, [
+
+    $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
+    ];
+
+    // Configuration TLS uniquement pour TiDB Cloud
+    if (str_contains($host, 'tidbcloud.com')) {
+        $caFile = __DIR__ . '/../../certs/isrgrootx1.pem';
+
+        if (!is_file($caFile)) {
+            throw new RuntimeException(
+                'Certificat TLS introuvable : ' . $caFile
+            );
+        }
+
+        $options[PDO::MYSQL_ATTR_SSL_CA] = $caFile;
+    }
+
+    $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+
+    $pdo = new PDO($dsn, $user, $password, $options);
+
     return $pdo;
 }

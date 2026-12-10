@@ -47,9 +47,11 @@ if ($userName === '') {
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span class="hidden sm:inline">Proposer un service</span>
         </button>
-        <button class="text-slate-500" aria-label="Notifications">
+        
+        <!-- <button class="text-slate-500" aria-label="Notifications">
             <i data-lucide="bell" class="w-5 h-5"></i>
-        </button>
+        </button> -->
+        
         <span class="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 font-bold text-teal-800">
             <?php if (!empty($user['avatar'])): ?>
                 <img src="<?= htmlspecialchars((string)$user['avatar'], ENT_QUOTES, 'UTF-8') ?>" alt="Photo de profil de <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>" class="h-full w-full object-cover">

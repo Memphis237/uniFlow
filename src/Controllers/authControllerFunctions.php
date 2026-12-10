@@ -11,12 +11,24 @@ function auth_controller_dispatch(): void
         ['login', 'register', 'forgot'],
         true
     ) ? (string) ($_GET['mode'] ?? 'login') : 'login';
+    // Démarre et charge la session avant toute modification de $_SESSION.
+    $csrf = auth_csrf_token();
+
+    // Fermer la vérification d'inscription abandonne cette tentative.
+    // Le paramètre est ajouté aux liens de sortie de la modale.
+    if ($_SERVER['REQUEST_METHOD'] === 'GET'
+        && (string) ($_GET['abandon_signup'] ?? '') === '1') {
+        unset(
+            $_SESSION['pending_signup_email'],
+            $_SESSION['pending_signup_resend_at']
+        );
+    }
+
     $error = '';
     $successMessage = '';
     $oldName = '';
     $oldFirstName = '';
     $oldEmail = '';
-    $csrf = auth_csrf_token();
     $loginLockedUntil = 0;
     $loginWarning = false;
 

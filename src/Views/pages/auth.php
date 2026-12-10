@@ -107,7 +107,7 @@ $resendAt = $mode === 'register' ? $signupResendAt : $forgotResendAt;
     <?php if ($modalOpen): ?>
         <div class="verification-backdrop" role="presentation">
             <section class="verification-modal" role="dialog" aria-modal="true" aria-labelledby="verificationTitle">
-                <a class="modal-close" href="index.php?mode=<?= $mode === 'register' ? 'register' : 'forgot' ?>" aria-label="Fermer">×</a>
+                <a class="modal-close" href="index.php?mode=<?= $mode === 'register' ? 'register&amp;abandon_signup=1' : 'forgot' ?>" aria-label="Fermer">×</a>
                 <div class="verification-icon" aria-hidden="true">✉</div>
                 <p class="modal-eyebrow">VÉRIFICATION SÉCURISÉE</p>
                 <h2 id="verificationTitle"><?= $mode === 'register' ? 'Confirmez votre adresse' : 'Choisissez un nouveau mot de passe' ?></h2>
@@ -133,7 +133,7 @@ $resendAt = $mode === 'register' ? $signupResendAt : $forgotResendAt;
                     <button type="submit" data-resend-button disabled>Renvoyer le code</button>
                     <span data-resend-countdown="<?= (int) $resendAt ?>" aria-live="polite"></span>
                 </form>
-                <a class="modal-back-link" href="index.php?mode=login">Retour à la connexion</a>
+                <a class="modal-back-link" href="index.php?mode=login<?= $mode === 'register' ? '&amp;abandon_signup=1' : '' ?>">Retour à la connexion</a>
             </section>
         </div>
     <?php endif; ?>
